@@ -1,7 +1,5 @@
 # RAG Projesi — Rapor
 
-> Bu şablonu doldur ve `RAPOR.md` olarak kaydet. Teknik olmayan bir yöneticinin de
-> anlayacağı **iş diliyle** yaz. Netlik önemli, uzunluk değil. Başlıkları silme.
 
 ## 1. Özet (3-4 cümle)
 BilgiTR'nin 27 Türkçe bilgi makalesinden oluşan arşivi için sorulan sorulara doğru kaynak dokümanı göstererek (citation) yanıt veren bir RAG (Retrieval-Augmented Generation) sistemi kuruldu. 27 soruluk test seti (`gold_set.json`) üzerinde yapılan ölçümlerde sistemimiz ilk 3 sonuçta (**Hit-Rate@3**) **%96.3 (26/27)** doğruluk ve **0.926 MRR** skoru yakalayarak hedef eşiği (0.70) fazlasıyla aştı. En önemli bulgumuz, Türkçe sondan eklemeli bir dil olduğu için karakter tabanlı n-gram yönteminin standart kelime aramasına göre anahtar kelime yakalama oranını (%48.1'den %55.6'ya) belirgin şekilde artırması ve `k=3` yapısının en dengeli kullanıcı deneyimini sunması oldu.

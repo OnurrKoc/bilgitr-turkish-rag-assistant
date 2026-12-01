@@ -1,93 +1,46 @@
 # BilgiTR — Kaynaklı Soru-Cevap Asistanı (RAG)
 
-**Bitirme Projesi · Veri Bilimi** • Tahmini süre: ~6-10 saat • Değerlendirme: **eğitmen incelemesi (manuel)**
+27 Türkçe bilgi makalesinden oluşan bir doküman arşivi üzerinde doğal dille sorulan sorulara **doğru kaynağı göstererek (citation)** yanıt veren bir Retrieval-Augmented Generation (RAG) sistemi.
 
----
+## 🎯 Projenin Amacı
+Kullanıcıların doküman arşivindeki bilgilere doğal dille soru sorabilmesini sağlamak, getirilen yanıtların hangi kaynaktan geldiğini şeffaf biçimde göstermek ve sistemin **bilgi getirme (retrieval) başarısını sayısal metriklerle** kanıtlamaktır.
 
-## 📨 Durum
+## ⚙️ Mimari ve Yöntem
+* **Veri Ön İşleme & Parçalama (Chunking):** Türkçe karakterlere (`İ -> i`, `I -> ı`) duyarlı normalizasyon uygulandı. Dokümanlar bağlam bütünlüğünü koruyacak şekilde **100 kelimelik** ve **20 kelime örtüşmeli (overlap)** 134 parçaya bölündü; her parçaya konu başlığı bağlam olarak eklendi.
+* **Vektörleştirme ve Arama (Retrieval):** Türkçe sondan eklemeli bir dil olduğu için kelime köklerini yakalamak amacıyla **Karakter N-Gram (3–5) TF-IDF** ve **Kosinüs Benzerliği (Cosine Similarity)** kullanıldı.
+* **Kaynak Gösterimi (Citation):** Getirilen her metin parçası, kaynak dosya adı ve benzerlik skoruyla etiketlenerek döndürüldü.
 
-BilgiTR'de **data scientist** olarak çalışıyorsun. Elinizde bir doküman arşivi var (27 Türkçe bilgi makalesi). Ürün ekibinden şu istek geliyor:
+## 📊 Ölçüm ve Ablasyon Sonuçları
+Sistem, 27 test sorusundan oluşan `gold_set.json` üzerinde değerlendirildi ve 7 farklı tasarım konfigürasyonu kıyaslandı:
 
-> "Kullanıcılarımız arşivimizdeki bilgilere doğal dille soru sorabilsin istiyoruz: soruyu yazsınlar, sistem arşivden doğru bilgiyi bulup **kaynağını göstererek** cevaplasın. Ama dikkat: bana 'yaptım, çalışıyor' demen yetmez. Bu tür sistemler bazen alakasız doküman getirir. Senden **ne kadar doğru çalıştığını sayıyla kanıtlamanı** ve tasarım tercihlerini **ölçerek** savunmanı istiyorum."
+| Deney | Parça Sayısı | Hit-Rate@k | MRR | Keyword Hit | İsabet |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Baseline (Kelime TF-IDF, chunk=100, k=3) | 134 | 0.963 | 0.938 | 0.481 | 26/27 |
+| **Seçilen Model (Karakter N-Gram, chunk=100, k=3)** | **134** | **0.963** | **0.926** | **0.556** | **26/27** |
+| Küçük Parça (char_ngram, chunk=50, k=3) | 256 | 0.963 | 0.944 | 0.444 | 26/27 |
+| Büyük Parça (char_ngram, chunk=250, k=3) | 54 | 0.926 | 0.864 | 0.852 | 25/27 |
+| Tam Doküman (Bölmeden, chunk=2000, k=3) | 27 | 1.000 | 0.901 | 1.000 | 27/27 |
+| Tek Sonuç (char_ngram, chunk=100, k=1) | 134 | 0.889 | 0.889 | 0.481 | 24/27 |
+| Geniş Sonuç (char_ngram, chunk=100, k=5) | 134 | 0.963 | 0.926 | 0.704 | 26/27 |
 
-Bu senin **bitirme projen**. Sana adım adım talimat vermiyoruz — bir RAG (Retrieval-Augmented Generation, getirim-destekli üretim) sistemini nasıl kuracağın ve **nasıl ölçeceğin** sana kalmış.
+* **Ana Bulgular:** Seçilen model ilk 3 sonuçta (**Hit-Rate@3**) **%96.3 (26/27)** doğruluk ve **0.926 MRR** skoru yakaladı. Karakter n-gram yaklaşımı Türkçe ekleri yakalayarak anahtar kelime isabetini kelime bazlı aramaya kıyasla %48.1'den %55.6'ya çıkardı.
 
-## 🎯 İş hedefi
+## 📁 Proje Yapısı
+* `rag.py`: Korpusu indeksleyen, `gold_set.json` üzerinde metrikleri hesaplayan ve örnek kaynaklı yanıt üreten bağımsız Python betiği.
+* `analiz.ipynb`: Veri keşfi (EDA), parçalama stratejisi, ablasyon deneyleri ve hata analizini içeren uçtan uca Jupyter Notebook.
+* `RAPOR.md`: Teknik bulguların iş diliyle özetlendiği proje raporu.
+* `data/`: 27 Türkçe makale (`corpus/`) ve değerlendirme veri seti (`gold_set.json`).
 
-Kullanıcı bir soru sorunca, doküman arşivinden **ilgili parçaları bulup kaynak göstererek** cevaplayan bir asistan kur. Ve — en önemlisi — bu sistemin **retrieval (bilgi getirme) kalitesini ölç ve raporla**.
-
-## 📦 Elindeki veri
-
-- `data/corpus/` — 27 Türkçe makale (`.txt`); dosya adı konuyu verir (ör. `Fotosentez.txt`).
-- `data/gold_set.json` — 27 soru; her biri için **doğru kaynak dosya** ve cevapta geçmesi beklenen bir **anahtar kelime**. Bunu "ürün ekibinin sana verdiği test soruları" gibi düşün — sistemini bununla ölçeceksin.
-- `data/veri_sozlugu.md` — veri ve gold set formatının açıklaması.
-
-⚠️ Arşivde konu olarak yakın makaleler var (astronomi: Güneş Sistemi / Gezegen / Yıldız / Galaksi; biyoloji: DNA / Hücre / Virüs / Enzim). Bunlar kelime paylaştığı için retrieval'ı zorlar — ölçüm bu yüzden anlamlı.
-
-## 🛠️ Başlarken
+## 🚀 Kurulum ve Çalıştırma
 
 ```bash
-git clone <senin-fork-url>
-cd data-science-project-53
+git clone https://github.com<KULLANICI_ADIN>/bilgitr-turkish-rag-assistant.git
+cd bilgitr-turkish-rag-assistant
 
 python -m venv venv
 source venv/bin/activate        # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 
-jupyter lab                     # veya: jupyter notebook
+# Değerlendirme metriklerini ve örnek soru-cevap çıktısını çalıştırmak için:
+python rag.py
 ```
-
-## ✅ Bizden beklentiler
-
-**Nasıl** çözeceğin serbest (hangi kütüphane, hangi retrieval yöntemi — TF-IDF, embedding, ne istersen). Ama iyi bir teslimatta şunları görmek istiyoruz:
-
-1. **Retrieval hattı kur** — dokümanları parçalara (chunk) böl, indeksle, bir soruya en ilgili parçaları getir.
-2. **Kaynak göster (citation)** — cevabın hangi doküman(lar)dan geldiğini döndür. Kaynaksız cevap bu projede eksik sayılır.
-3. **Ölç** — `gold_set.json` üzerinde retrieval kalitesini bir metrikle raporla (ör. **hit-rate**: doğru kaynak, getirilen ilk *k* sonuç içinde mi). Sayı ver.
-4. **Karşılaştır (en az bir tasarım kararı)** — parça boyutu, getirilen sonuç sayısı *k*, ya da yöntem gibi bir tercihi değiştir ve etkisini **sayıyla** göster (ablation). **Neden** öyle çıktığını yorumla — bu projenin özü "kur"maktan çok "kur + ölç + karşılaştır".
-5. **(Opsiyonel) Cevap üret** — getirilen parçalardan bir cevap oluştur. Gerçek bir LLM **gerekmez**: API key istemeyen basit/mock bir üretici yeterli. İstersen `.env.example`'ı kullanıp kendi anahtarınla gerçek LLM de deneyebilirsin (odak retrieval + ölçüm).
-
-## 📤 Teslim edeceklerin
-
-| Dosya | Ne olmalı |
-|---|---|
-| `analiz.ipynb` | Uçtan uca defterin: korpusu yükleme → parçalama → indeksleme → getirme → ölçüm → karşılaştırma, kararlarını **anlatarak**. |
-| `rag.py` | Yeniden çalıştırılabilir script: korpusu indeksler, `gold_set` üzerinde metriği hesaplayıp ekrana basar. (Biz `python rag.py` diyip çalıştırabilmeliyiz.) — yani notebook'ta kurduğun hattın temiz, tek komutla çalışan hali. |
-| `RAPOR.md` | İş diliyle raporun (`RAPOR_SABLONU.md`'yi doldur). |
-
-## 🧭 Nasıl değerlendirilecek
-
-Otomatik test yok — bir eğitmen aşağıdaki rubriğe göre değerlendirecek:
-
-| Boyut | Puan |
-|---|---:|
-| Retrieval hattı & kaynak gösterimi (citation) | 25 |
-| Ölçüm & metrik doğruluğu (gold set üzerinde) | 25 |
-| Karşılaştırma / ablation & yorumu | 20 |
-| Veri işleme & parçalama (chunking) | 10 |
-| Rapor & iş içgörüsü | 15 |
-| Kod kalitesi & tekrar çalıştırılabilirlik (`rag.py`) | 5 |
-| **Toplam** | **100** |
-
-Geçmek için ~70/100 hedefle. **Puanın çoğu bir RAG kurmakta değil; onu ölçmen ve tasarım kararlarını sayıyla savunmanda.**
-
-## 📈 Başarı hedefi
-
-Katı bir eşik yok. `gold_set` üzerinde **anlamlı bir hit-rate** hedefle (yön verelim: iyi bir çözüm ~0.7 ve üzerini yakalar). Ama asıl değerlendirilen: sonucu **nasıl ölçtüğün** ve karşılaştırmandan **ne çıkardığın**.
-
-## 🚀 Nasıl gönderirsin
-
-1. Repoyu **fork'la**, çöz, repo'nu **public** bırak.
-2. Kaizu'da bu projede **"İncelet 🔍"** butonuna bas.
-3. **GitHub repo linkini** ve **neler yaptığını** (yaklaşımın, ölçüm sonuçların, bakmamızı istediğin yerler) yaz, gönder.
-4. Eğitmenin inceleyecek — yanıt **2-3 iş günü** sürebilir; sonucu Kaizu'da göreceksin. Takılırsan eğitmenine danışabilirsin.
-
-> Not: Bu projenin onayı, sıradaki bitirme projeni açar.
-
-## 💡 Hatırlatmalar
-
-- Cevap üretimi için **API key şart değil** — puanlama retrieval + ölçüm üzerinden.
-- Kütüphane seçimi sana ait; `requirements.txt` bir başlangıç seti.
-- Amaç kusursuz bir sistem değil; **ölçen ve kararını savunan** bir mühendis gibi çalışman.
-
-Başarılar 🚀
